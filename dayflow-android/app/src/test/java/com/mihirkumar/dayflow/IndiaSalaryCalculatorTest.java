@@ -128,6 +128,19 @@ public class IndiaSalaryCalculatorTest {
         assertEquals(0.0, result.carLeaseAnnual, 0.01);
     }
 
+    @Test public void carPerquisiteIsZeroWhenThereIsNoLeaseEmiEvenIfCarOptionsAreSelected() {
+        IndiaSalaryCalculator.Inputs inputs = new IndiaSalaryCalculator.Inputs();
+        inputs.carLeaseMonthly = 0.0;
+        inputs.carOperatingCostsPaidByEmployer = true;
+        inputs.carChauffeurProvided = true;
+
+        IndiaSalaryCalculator.Result result = IndiaSalaryCalculator.calculate(inputs);
+
+        assertEquals(0.0, result.carLeaseAnnual, 0.01);
+        assertEquals(0.0, result.carPerquisiteMonthly, 0.01);
+        assertEquals(0.0, result.carPerquisiteAnnual, 0.01);
+    }
+
     @Test public void percentageIncreaseProjectsNewBaseWithoutChangingCurrentInputs() {
         IndiaSalaryCalculator.Inputs current = new IndiaSalaryCalculator.Inputs();
         current.annualBase = 4000000.0;

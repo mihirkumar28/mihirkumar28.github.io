@@ -123,6 +123,10 @@ final class IndiaSalaryCalculator {
      * no chauffeur and no wholly-official-use claim.
      */
     static double calculatedCarPerquisiteMonthly(Inputs in) {
+        // In this calculator, a positive lease recovery represents an active
+        // employer-provided car lease. With no lease, there is no car benefit
+        // to value as a taxable perquisite.
+        if (in.carLeaseMonthly <= 0.0) return 0.0;
         if (in.carUsedWhollyOfficial) return 0.0;
         double amount;
         if (in.carOperatingCostsPaidByEmployer) {
