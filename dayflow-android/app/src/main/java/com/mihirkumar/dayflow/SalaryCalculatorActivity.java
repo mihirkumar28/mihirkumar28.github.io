@@ -12,6 +12,7 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -35,7 +36,8 @@ public final class SalaryCalculatorActivity extends Activity {
     private final NumberFormat money = NumberFormat.getCurrencyInstance(new Locale("en", "IN"));
     private android.content.SharedPreferences preferences;
     private LinearLayout resultRows;
-    private TextView monthlyTakeHome, annualTax, fixedCtc, requiredBase, requiredCtc, status;
+    private TextView monthlyTakeHome, monthlyComparison, annualTax, fixedCtc;
+    private TextView projectedBase, increaseAmount;
     private final java.util.ArrayList<TextWatcher> watchers = new java.util.ArrayList<>();
     private final java.util.LinkedHashMap<String, EditText> fields = new java.util.LinkedHashMap<>();
     private CheckBox residentIndividual;
@@ -104,7 +106,10 @@ public final class SalaryCalculatorActivity extends Activity {
     private void buildScreen() {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
-        outer.setBackgroundColor(Color.WHITE);
+        // Android 15 enforces edge-to-edge for targetSdk 35. Keep the status-bar
+        // region dark and reserve its height above the toolbar instead of drawing
+        // the toolbar title underneath the system clock and icons.
+        outer.setBackgroundColor(Color.rgb(13, 21, 18));
 
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
@@ -128,20 +133,21 @@ public final class SalaryCalculatorActivity extends Activity {
         stickySummary.setOrientation(LinearLayout.VERTICAL);
         stickySummary.setPadding(dp(16), dp(11), dp(16), dp(12));
         stickySummary.setBackground(rounded(Color.rgb(23, 40, 32), Color.rgb(54, 91, 70), 0));
-        TextView summaryEyebrow = label("ESTIMATED MONTHLY BANK TAKE-HOME", 10, Color.rgb(187, 211, 195), true);
-        summaryEyebrow.setLetterSpacing(0.07f);
+        stickySummary.setPadding(dp(16), dp(8), dp(16), dp(8));
+        TextView summaryEyebrow = label("ESTIMATED MONTHLY BANK TAKE-HOME AFTER INCREASE", 9, Color.rgb(187, 211, 195), true);
+        summaryEyebrow.setLetterSpacing(0.055f);
         stickySummary.addView(summaryEyebrow);
-        monthlyTakeHome = label("—", 29, Color.WHITE, true);
-        monthlyTakeHome.setPadding(0, dp(3), 0, dp(1));
+        monthlyTakeHome = label("—", 26, Color.WHITE, true);
+        monthlyTakeHome.setPadding(0, dp(2), 0, dp(1));
         stickySummary.addView(monthlyTakeHome);
-        stickySummary.addView(label(
-                "After income tax, employee PF, lease recovery and other entered deductions",
-                10, Color.rgb(196, 211, 201), false));
+        monthlyComparison = label("Current take-home —", 10, Color.rgb(196, 211, 201), false);
+        stickySummary.addView(monthlyComparison);
         outer.addView(stickySummary, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
+        scroll.setClipToPadding(true);
+        scroll.setBackgroundColor(Color.WHITE);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(14), dp(13), dp(14), dp(28));
@@ -151,14 +157,13 @@ public final class SalaryCalculatorActivity extends Activity {
         intro.setLetterSpacing(0.07f);
         content.addView(intro);
         TextView description = label(
-                "Change your salary assumptions and see the bank-credit estimate and required base update automatically. Bonus and ESOPs are excluded.",
+                "Enter your current annual base and the percentage increase. The calculator projects your revised base, fixed CTC and monthly bank take-home. Bonus and ESOPs are excluded.",
                 12, MUTED, false);
         description.setPadding(0, dp(5), 0, dp(6));
         description.setLineSpacing(dp(2), 1f);
         content.addView(description);
 
-        LinearLayout snapshot = card(content, "CURRENT PAYROLL SNAPSHOT");
-        annualTax = outputValue(snapshot, "Estimated annual income tax");
+        LinearLayout snapshot = card(content, "CURRENT PAYROLL SNAPSHOT");        annualTax = outputValue(snapshot, "Estimated annual income tax");
         fixedCtc = outputValue(snapshot, "Current fixed CTC · excluding bonus / ESOPs");
 
         LinearLayout current = card(content, "YOUR CURRENT COMPENSATION");
@@ -255,6 +260,25 @@ public final class SalaryCalculatorActivity extends Activity {
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         outer.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(outer);
+
+        // The status-bar inset belongs above the toolbar and must not scroll away.
+        outer.setOnApplyWindowInsetsListener((view, insets) -> {
+            int top = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? insets.getInsets(WindowInsets.Type.statusBars()).top
+                    : insets.getSystemWindowInsetTop();
+            view.setPadding(0, top, 0, 0);
+            return insets;
+        });
+        // Keep the last card scrollable above Android's navigation controls.
+        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+            int bottom = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                    : insets.getSystemWindowInsetBottom();
+            view.setPadding(0, 0, 0, bottom);
+            return insets;
+        });
+        outer.requestApplyInsets();
+        scroll.requestApplyInsets();
     }
 
     private TextView outputValue(LinearLayout parent, String caption) {
@@ -317,27 +341,6 @@ public final class SalaryCalculatorActivity extends Activity {
         layout.setGravity(Gravity.CENTER_VERTICAL);
         return layout;
     }
-
-    private TextView metric(LinearLayout parent, String title, boolean prominent) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(prominent ? 14 : 12), dp(prominent ? 12 : 9),
-                dp(prominent ? 14 : 12), dp(prominent ? 12 : 9));
-        box.setBackground(rounded(PANEL, LINE, 12));
-        TextView key = label(title, prominent ? 10 : 9, MUTED, true);
-        box.addView(key);
-        TextView value = label("—", prominent ? 24 : 16, INK, true);
-        value.setPadding(0, dp(4), 0, 0);
-        box.addView(value);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(5);
-        parent.addView(box, lp);
-        if (title.startsWith("MONTHLY")) monthlyTakeHome = value;
-        else if (title.startsWith("ANNUAL")) annualTax = value;
-        else fixedCtc = value;
-        return value;
-    }
-
     private CheckBox addOption(LinearLayout panel, String name, String caption, boolean defaultValue) {
         CheckBox option = new CheckBox(this);
         option.setText(caption);
@@ -400,12 +403,12 @@ public final class SalaryCalculatorActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         input.setBackground(rounded(Color.WHITE, LINE, 9));
         input.setText(number(stored(name, defaultValue)));
-        // Keep zero a one-tap, explicit choice for optional payroll assumptions.
-        // The two primary planning inputs (base and target) remain direct-entry only.
+        // Keep zero a one-tap choice for percentage and optional payroll assumptions.
+        // Only the current annual base is intentionally direct-entry only.
         LinearLayout controlRow = horizontal();
         LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
         controlRow.addView(input, inputLp);
-        if (!"annualBase".equals(name) && !"targetMonthlyTakeHome".equals(name)) {
+        if (!"annualBase".equals(name)) {
             Button setZero = new Button(this);
             setZero.setText("Set 0");
             setZero.setAllCaps(false);
@@ -467,7 +470,6 @@ public final class SalaryCalculatorActivity extends Activity {
     private IndiaSalaryCalculator.Inputs readInputs() {
         IndiaSalaryCalculator.Inputs in = new IndiaSalaryCalculator.Inputs();
         in.annualBase = value("annualBase", 4000000.0);
-        in.targetMonthlyTakeHome = value("targetMonthlyTakeHome", 250000.0);
         in.basicSharePct = value("basicSharePct", 50.0);
         in.employerNpsPctOfBasic = value("employerNpsPctOfBasic", 14.0);
         in.employeePfPctOfBasic = value("employeePfPctOfBasic", 12.0);
@@ -477,8 +479,7 @@ public final class SalaryCalculatorActivity extends Activity {
         in.carEngineAbove16L = carEngineAbove16L != null && carEngineAbove16L.isChecked();
         in.carOperatingCostsPaidByEmployer = carOperatingCostsPaidByEmployer != null
                 && carOperatingCostsPaidByEmployer.isChecked();
-        in.carChauffeurProvided = carChauffeurProvided != null && carChauffeurProvided.isChecked();
-        in.carUsedWhollyOfficial = carUsedWhollyOfficial != null && carUsedWhollyOfficial.isChecked();
+        in.carChauffeurProvided = carChauffeurProvided != null && carChauffeurProvided.isChecked();        in.carUsedWhollyOfficial = carUsedWhollyOfficial != null && carUsedWhollyOfficial.isChecked();
         in.eligibleReimbursementAnnual = value("eligibleReimbursementAnnual", 360000.0);
         in.professionalTaxAnnual = value("professionalTaxAnnual", 2500.0);
         in.otherPostTaxDeductionsAnnual = value("otherPostTaxDeductionsAnnual", 0.0);
@@ -494,44 +495,51 @@ public final class SalaryCalculatorActivity extends Activity {
     private void calculateAndRender() {
         if (fields.isEmpty()) return;
         try {
-            IndiaSalaryCalculator.Inputs in = readInputs();
-            IndiaSalaryCalculator.Result result = IndiaSalaryCalculator.calculate(in);
-            String monthlyDisplay = fmt(result.monthlyTakeHome);
-            monthlyTakeHome.setText(monthlyDisplay);
-            annualTax.setText(fmt(result.annualTax));
-            fixedCtc.setText(fmt(result.fixedCtc));
+            IndiaSalaryCalculator.Inputs currentInputs = readInputs();
+            double increasePct = value("baseIncreasePct", 0.0);
+            IndiaSalaryCalculator.Result currentResult = IndiaSalaryCalculator.calculate(currentInputs);
+            IndiaSalaryCalculator.Inputs projectedInputs =
+                    IndiaSalaryCalculator.withBaseIncrease(currentInputs, increasePct);
+            IndiaSalaryCalculator.Result projectedResult =
+                    IndiaSalaryCalculator.calculate(projectedInputs);
+
+            monthlyTakeHome.setText(fmt(projectedResult.monthlyTakeHome));
+            monthlyComparison.setText("Current " + compactMoney(currentResult.monthlyTakeHome)
+                    + "  ·  Increase " + signedCompactMoney(
+                    projectedResult.monthlyTakeHome - currentResult.monthlyTakeHome) + " / month");
+            projectedBase.setText(fmt(projectedInputs.annualBase));
+            increaseAmount.setText(fmt(projectedInputs.annualBase - currentInputs.annualBase));
+            annualTax.setText(fmt(projectedResult.annualTax));
+            fixedCtc.setText(fmt(projectedResult.fixedCtc));
+
             if (carPerquisiteSummary != null) {
                 carPerquisiteSummary.setText("Calculated taxable perquisite: "
-                        + fmt(result.carPerquisiteMonthly) + " / month · "
-                        + fmt(result.carPerquisiteAnnual) + " / year.");
+                        + fmt(projectedResult.carPerquisiteMonthly) + " / month · "
+                        + fmt(projectedResult.carPerquisiteAnnual) + " / year.");
             }
-            if (resultRows != null) renderBreakdown(in, result);
-            status.setText(result.monthlyTakeHome >= in.targetMonthlyTakeHome
-                    ? "Your current base is " + fmt(result.monthlyTakeHome - in.targetMonthlyTakeHome)
-                    + " per month above the target."
-                    : "Your current base is " + fmt(in.targetMonthlyTakeHome - result.monthlyTakeHome)
-                    + " per month below the target.");
-            calculateTarget();
+            if (resultRows != null) renderBreakdown(projectedInputs, projectedResult);
         } catch (IllegalArgumentException error) {
-            status.setText(error.getMessage());
+            monthlyComparison.setText(error.getMessage());
             Toast.makeText(this, error.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void calculateTarget() {
-        if (fields.isEmpty() || status == null) return;
-        try {
-            IndiaSalaryCalculator.Inputs in = readInputs();
-            double solved = IndiaSalaryCalculator.solveAnnualBaseForMonthlyTarget(in);
-            IndiaSalaryCalculator.Inputs scenario = readInputs();
-            scenario.annualBase = solved;
-            IndiaSalaryCalculator.Result result = IndiaSalaryCalculator.calculate(scenario);
-            requiredBase.setText(fmt(solved));
-            requiredCtc.setText("Required fixed CTC: " + fmt(result.fixedCtc));
-        } catch (IllegalArgumentException error) {
-            requiredBase.setText("Required annual base: —");
-            requiredCtc.setText("Required fixed CTC: —");
+    private String compactMoney(double amount) {
+        double value = Math.abs(amount);
+        if (value >= 10000000.0) {
+            return "₹" + String.format(Locale.US, "%.2fCr", value / 10000000.0);
         }
+        if (value >= 100000.0) {
+            return "₹" + String.format(Locale.US, "%.2fL", value / 100000.0);
+        }
+        if (value >= 1000.0) {
+            return "₹" + String.format(Locale.US, "%.1fK", value / 1000.0);
+        }
+        return fmt(value);
+    }
+
+    private String signedCompactMoney(double amount) {
+        return (amount >= 0.0 ? "+" : "−") + compactMoney(Math.abs(amount));
     }
 
     private void renderBreakdown(IndiaSalaryCalculator.Inputs in, IndiaSalaryCalculator.Result r) {
