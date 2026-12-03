@@ -134,6 +134,18 @@ final class IndiaSalaryCalculator {
         return amount;
     }
 
+    /**
+     * Creates an independent salary scenario after applying a percentage increase
+     * to the current annual base. The source inputs are left unchanged.
+     */
+    static Inputs withBaseIncrease(Inputs source, double increasePct) {
+        validate(source);
+        requireNonNegative(increasePct, "Base increase");
+        Inputs scenario = copy(source);
+        scenario.annualBase = source.annualBase * (1.0 + increasePct / 100.0);
+        return scenario;
+    }
+
     static double solveAnnualBaseForMonthlyTarget(Inputs source) {
         validate(source);
         if (source.targetMonthlyTakeHome <= 0.0) return 0.0;
