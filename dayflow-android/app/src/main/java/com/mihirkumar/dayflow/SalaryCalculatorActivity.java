@@ -502,7 +502,7 @@ public final class SalaryCalculatorActivity extends Activity {
             IndiaSalaryCalculator.Inputs scenario = readInputs();
             scenario.annualBase = solved;
             IndiaSalaryCalculator.Result result = IndiaSalaryCalculator.calculate(scenario);
-            requiredBase.setText("Required annual base: " + fmt(solved));
+            requiredBase.setText(fmt(solved));
             requiredCtc.setText("Required fixed CTC: " + fmt(result.fixedCtc));
         } catch (IllegalArgumentException error) {
             requiredBase.setText("Required annual base: —");
@@ -512,6 +512,8 @@ public final class SalaryCalculatorActivity extends Activity {
 
     private void renderBreakdown(IndiaSalaryCalculator.Inputs in, IndiaSalaryCalculator.Result r) {
         if (resultRows == null) return;
+        // Reuse the exact same value formatting as the sticky headline.
+        String monthlyDisplay = fmt(r.monthlyTakeHome);
         resultRows.removeAllViews();
         breakdownGroup("Salary allocation");
         row("Annual fixed base", r.annualBase);
