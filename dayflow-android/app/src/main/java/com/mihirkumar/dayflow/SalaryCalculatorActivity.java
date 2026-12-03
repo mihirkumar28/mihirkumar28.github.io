@@ -107,8 +107,7 @@ public final class SalaryCalculatorActivity extends Activity {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         // Android 15 enforces edge-to-edge for targetSdk 35. Keep the status-bar
-        // region dark and reserve its height above the toolbar instead of drawing
-        // the toolbar title underneath the system clock and icons.
+        // region dark and reserve its height above the toolbar.
         outer.setBackgroundColor(Color.rgb(13, 21, 18));
 
         LinearLayout toolbar = new LinearLayout(this);
@@ -131,9 +130,8 @@ public final class SalaryCalculatorActivity extends Activity {
         // Keep the one number users need most visible while scrolling through inputs.
         LinearLayout stickySummary = new LinearLayout(this);
         stickySummary.setOrientation(LinearLayout.VERTICAL);
-        stickySummary.setPadding(dp(16), dp(11), dp(16), dp(12));
-        stickySummary.setBackground(rounded(Color.rgb(23, 40, 32), Color.rgb(54, 91, 70), 0));
         stickySummary.setPadding(dp(16), dp(8), dp(16), dp(8));
+        stickySummary.setBackground(rounded(Color.rgb(23, 40, 32), Color.rgb(54, 91, 70), 0));
         TextView summaryEyebrow = label("ESTIMATED MONTHLY BANK TAKE-HOME AFTER INCREASE", 9, Color.rgb(187, 211, 195), true);
         summaryEyebrow.setLetterSpacing(0.055f);
         stickySummary.addView(summaryEyebrow);
@@ -163,27 +161,19 @@ public final class SalaryCalculatorActivity extends Activity {
         description.setLineSpacing(dp(2), 1f);
         content.addView(description);
 
-        LinearLayout snapshot = card(content, "CURRENT PAYROLL SNAPSHOT");        annualTax = outputValue(snapshot, "Estimated annual income tax");
-        fixedCtc = outputValue(snapshot, "Current fixed CTC · excluding bonus / ESOPs");
+        LinearLayout current = card(content, "CURRENT BASE & INCREMENT");
+        addField(current, "annualBase", "Current annual fixed base (₹ / year)", 4000000.0,
+                "Enter the base on which your increment will be applied. Employer NPS is already included.");
+        addField(current, "baseIncreasePct", "Percentage increase in base (%)", 0.0,
+                "For example, enter 10 for a 10% increase. Set 0 to calculate your current take-home.");
 
-        LinearLayout current = card(content, "YOUR CURRENT COMPENSATION");
-        addField(current, "annualBase", "Annual fixed base (₹ / year)", 4000000.0,
-                "Employer NPS is included inside this base, not added again.");
-        addField(current, "targetMonthlyTakeHome", "Target monthly bank take-home (₹ / month)", 250000.0,
-                "Your required base below recalculates as you change this target.");
+        LinearLayout projection = card(content, "PROJECTED BASE AFTER INCREASE");
+        projectedBase = outputValue(projection, "Revised annual fixed base");
+        increaseAmount = outputValue(projection, "Annual increase amount");
 
-        LinearLayout targetCard = card(content, "BASE REQUIRED TO HIT YOUR TARGET");
-        requiredBase = label("—", 22, INK, true);
-        targetCard.addView(requiredBase);
-        TextView baseCaption = label("Required annual fixed base", 10, MUTED, false);
-        baseCaption.setPadding(0, dp(2), 0, dp(8));
-        targetCard.addView(baseCaption);
-        requiredCtc = label("Required fixed CTC: —", 15, ACCENT, true);
-        targetCard.addView(requiredCtc);
-        status = label("", 12, MUTED, false);
-        status.setPadding(0, dp(8), 0, 0);
-        status.setLineSpacing(dp(2), 1f);
-        targetCard.addView(status);
+        LinearLayout snapshot = card(content, "PROJECTED PAYROLL SNAPSHOT");
+        annualTax = outputValue(snapshot, "Estimated annual income tax after increase");
+        fixedCtc = outputValue(snapshot, "Projected fixed CTC · excluding bonus / ESOPs");
 
         LinearLayout structure = collapsibleCard(content, "PAY STRUCTURE  ·  PF, NPS & GRATUITY", false);
         addField(structure, "basicSharePct", "Basic as % of base", 50.0,
@@ -341,6 +331,7 @@ public final class SalaryCalculatorActivity extends Activity {
         layout.setGravity(Gravity.CENTER_VERTICAL);
         return layout;
     }
+
     private CheckBox addOption(LinearLayout panel, String name, String caption, boolean defaultValue) {
         CheckBox option = new CheckBox(this);
         option.setText(caption);
@@ -479,7 +470,8 @@ public final class SalaryCalculatorActivity extends Activity {
         in.carEngineAbove16L = carEngineAbove16L != null && carEngineAbove16L.isChecked();
         in.carOperatingCostsPaidByEmployer = carOperatingCostsPaidByEmployer != null
                 && carOperatingCostsPaidByEmployer.isChecked();
-        in.carChauffeurProvided = carChauffeurProvided != null && carChauffeurProvided.isChecked();        in.carUsedWhollyOfficial = carUsedWhollyOfficial != null && carUsedWhollyOfficial.isChecked();
+        in.carChauffeurProvided = carChauffeurProvided != null && carChauffeurProvided.isChecked();
+        in.carUsedWhollyOfficial = carUsedWhollyOfficial != null && carUsedWhollyOfficial.isChecked();
         in.eligibleReimbursementAnnual = value("eligibleReimbursementAnnual", 360000.0);
         in.professionalTaxAnnual = value("professionalTaxAnnual", 2500.0);
         in.otherPostTaxDeductionsAnnual = value("otherPostTaxDeductionsAnnual", 0.0);
