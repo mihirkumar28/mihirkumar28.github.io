@@ -123,108 +123,131 @@ public final class SalaryCalculatorActivity extends Activity {
         toolbar.addView(title, titleLp);
         outer.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
+        // Keep the one number users need most visible while scrolling through inputs.
+        LinearLayout stickySummary = new LinearLayout(this);
+        stickySummary.setOrientation(LinearLayout.VERTICAL);
+        stickySummary.setPadding(dp(16), dp(11), dp(16), dp(12));
+        stickySummary.setBackground(rounded(Color.rgb(23, 40, 32), Color.rgb(54, 91, 70), 0));
+        TextView summaryEyebrow = label("ESTIMATED MONTHLY BANK TAKE-HOME", 10, Color.rgb(187, 211, 195), true);
+        summaryEyebrow.setLetterSpacing(0.07f);
+        stickySummary.addView(summaryEyebrow);
+        monthlyTakeHome = label("—", 29, Color.WHITE, true);
+        monthlyTakeHome.setPadding(0, dp(3), 0, dp(1));
+        stickySummary.addView(monthlyTakeHome);
+        stickySummary.addView(label(
+                "After income tax, employee PF, lease recovery and other entered deductions",
+                10, Color.rgb(196, 211, 201), false));
+        outer.addView(stickySummary, new LinearLayout.LayoutParams(-1, -2));
+
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(12), dp(12), dp(24));
+        content.setPadding(dp(14), dp(13), dp(14), dp(28));
         content.setBackgroundColor(Color.WHITE);
 
-        TextView intro = label("INDIA · NEW TAX REGIME · FY 2026–27", 10, ACCENT, true);
-        intro.setLetterSpacing(0.08f);
+        TextView intro = label("INDIA  ·  NEW TAX REGIME  ·  FY 2026–27", 10, ACCENT, true);
+        intro.setLetterSpacing(0.07f);
         content.addView(intro);
         TextView description = label(
-                "Estimate monthly bank take-home and the fixed base / CTC required to reach your target. Bonus and ESOPs are excluded.",
-                13, MUTED, false);
-        description.setPadding(0, dp(6), 0, dp(14));
+                "Change your salary assumptions and see the bank-credit estimate and required base update automatically. Bonus and ESOPs are excluded.",
+                12, MUTED, false);
+        description.setPadding(0, dp(5), 0, dp(6));
         description.setLineSpacing(dp(2), 1f);
         content.addView(description);
 
-        // Keep every summary figure full-width. Even secondary metrics must not
-        // share a narrow row on compact phones or at increased display scaling.
-        LinearLayout metrics = new LinearLayout(this);
-        metrics.setOrientation(LinearLayout.VERTICAL);
-        monthlyTakeHome = metric(metrics, "MONTHLY BANK TAKE-HOME", true);
-        annualTax = metric(metrics, "ANNUAL TAX", false);
-        fixedCtc = metric(metrics, "FIXED CTC", false);
-        content.addView(metrics, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout snapshot = card(content, "CURRENT PAYROLL SNAPSHOT");
+        annualTax = outputValue(snapshot, "Estimated annual income tax");
+        fixedCtc = outputValue(snapshot, "Current fixed CTC · excluding bonus / ESOPs");
 
-        LinearLayout currentInputs = card(content, "CURRENT COMPENSATION");
-        addField(currentInputs, "annualBase", "Annual fixed base (₹ / year)", 4000000.0, "Employer NPS is included inside this base.");
-        addField(currentInputs, "targetMonthlyTakeHome", "Desired bank take-home (₹ / month)", 250000.0, "Adjust this to compare ₹2.5L, ₹2.75L, or another target.");
+        LinearLayout current = card(content, "YOUR CURRENT COMPENSATION");
+        addField(current, "annualBase", "Annual fixed base (₹ / year)", 4000000.0,
+                "Employer NPS is included inside this base, not added again.");
+        addField(current, "targetMonthlyTakeHome", "Target monthly bank take-home (₹ / month)", 250000.0,
+                "Your required base below recalculates as you change this target.");
 
-        LinearLayout structure = card(content, "PAYROLL STRUCTURE");
-        addField(structure, "basicSharePct", "Basic as % of base", 50.0, "");
-        addField(structure, "employerNpsPctOfBasic", "Employer NPS as % of Basic", 14.0, "Deduction under the new regime is capped at 14% of salary (Basic + eligible DA).");
-        addField(structure, "employeePfPctOfBasic", "Employee PF as % of Basic", 12.0, "Reduces bank cash; no employee PF deduction is assumed under the new regime.");
-        addField(structure, "employerPfPctOfBasic", "Employer PF as % of Basic", 12.0, "Added to fixed CTC; not deducted again from bank cash.");
-        addField(structure, "gratuityPctOfBasic", "Gratuity provision as % of Basic", 4.81, "Added to fixed CTC as an estimate.");
+        LinearLayout targetCard = card(content, "BASE REQUIRED TO HIT YOUR TARGET");
+        requiredBase = label("—", 22, INK, true);
+        targetCard.addView(requiredBase);
+        TextView baseCaption = label("Required annual fixed base", 10, MUTED, false);
+        baseCaption.setPadding(0, dp(2), 0, dp(8));
+        targetCard.addView(baseCaption);
+        requiredCtc = label("Required fixed CTC: —", 15, ACCENT, true);
+        targetCard.addView(requiredCtc);
+        status = label("", 12, MUTED, false);
+        status.setPadding(0, dp(8), 0, 0);
+        status.setLineSpacing(dp(2), 1f);
+        targetCard.addView(status);
 
-        LinearLayout payroll = card(content, "REIMBURSEMENTS & DEDUCTIONS");
-        addField(payroll, "eligibleReimbursementAnnual", "Payroll-confirmed tax-exempt reimbursements (₹ / year)", 360000.0,
-                "Enter only bill-backed amounts payroll confirms are non-taxable. This is assumed to be inside Base; it is not added twice.");
-        addField(payroll, "carLeaseMonthly", "Car lease EMI / salary recovery (₹ / month)", 20000.0,
-                "Reduces the taxable salary base and bank cash under your employer's lease structure. The EMI is not itself the taxable perquisite.");
+        LinearLayout structure = collapsibleCard(content, "PAY STRUCTURE  ·  PF, NPS & GRATUITY", false);
+        addField(structure, "basicSharePct", "Basic as % of base", 50.0,
+                "Used to calculate employee and employer PF, employer NPS and gratuity.");
+        addField(structure, "employerNpsPctOfBasic", "Employer NPS as % of Basic", 14.0,
+                "Employer contribution is carved out of base. It is not an additional cash deduction.");
+        addField(structure, "employeePfPctOfBasic", "Employee PF as % of Basic", 12.0,
+                "Reduces monthly bank credit.");
+        addField(structure, "employerPfPctOfBasic", "Employer PF as % of Basic", 12.0,
+                "Added to fixed CTC; not deducted again from bank credit.");
+        addField(structure, "gratuityPctOfBasic", "Gratuity provision as % of Basic", 4.81,
+                "Included in fixed CTC estimate, not monthly bank credit.");
 
-        LinearLayout carPerquisite = card(content, "CAR PERQUISITE · RULE 15 TABLE II");
+        LinearLayout adjustments = collapsibleCard(content, "REIMBURSEMENTS & PAYROLL DEDUCTIONS", false);
+        addField(adjustments, "eligibleReimbursementAnnual",
+                "Eligible tax-exempt reimbursements (₹ / year)", 360000.0,
+                "Only enter bill-backed amounts payroll confirms as exempt. Assumed to be inside base, not added twice.");
+        addField(adjustments, "professionalTaxAnnual", "Professional tax (₹ / year)", 2500.0,
+                "Maharashtra estimate; replace with your actual annual deduction.");
+        addField(adjustments, "otherPostTaxDeductionsAnnual",
+                "Other post-tax payroll deductions (₹ / year)", 0.0,
+                "Include loans, insurance or employee NPS only when not already represented elsewhere.");
+
+        LinearLayout car = collapsibleCard(content, "CAR LEASE & TAXABLE PERQUISITE", false);
+        addField(car, "carLeaseMonthly", "Monthly car lease salary recovery (₹ / month)", 20000.0,
+                "The EMI is a cash recovery and a taxable-salary adjustment under this model. It is not the car perquisite.");
         TextView carAssumption = label(
-                "Automatically calculated using the EV from your Windsor lease analysis: employer-hired car, mixed official/personal use, employee-paid running and maintenance, no chauffeur. Default perquisite: ₹2,000/month.",
+                "Perquisite is calculated automatically under Rule 15 Table II. The default assumes an employer-provided EV, mixed official/personal use, employee-paid running costs and no chauffeur.",
                 11, MUTED, false);
         carAssumption.setLineSpacing(dp(2), 1f);
-        carPerquisite.addView(carAssumption);
-        carEngineAbove16L = addOption(carPerquisite, "carEngineAbove16L",
+        LinearLayout.LayoutParams assumptionLp = new LinearLayout.LayoutParams(-1, -2);
+        assumptionLp.topMargin = dp(6);
+        car.addView(carAssumption, assumptionLp);
+        carEngineAbove16L = addOption(car, "carEngineAbove16L",
                 "Non-EV car with engine above 1.6 litres", false);
-        carOperatingCostsPaidByEmployer = addOption(carPerquisite, "carOperatingCostsPaidByEmployer",
+        carOperatingCostsPaidByEmployer = addOption(car, "carOperatingCostsPaidByEmployer",
                 "Employer pays/reimburses running and maintenance costs", false);
-        carChauffeurProvided = addOption(carPerquisite, "carChauffeurProvided",
+        carChauffeurProvided = addOption(car, "carChauffeurProvided",
                 "Employer provides a chauffeur (+₹3,000/month)", false);
-        carUsedWhollyOfficial = addOption(carPerquisite, "carUsedWhollyOfficial",
-                "Wholly official use, with employer journey records and certificate", false);
-        carPerquisiteSummary = label("Calculated car perquisite: —", 14, ACCENT, true);
-        carPerquisiteSummary.setPadding(0, dp(7), 0, 0);
-        carPerquisiteSummary.setLineSpacing(dp(2), 1f);
-        carPerquisite.addView(carPerquisiteSummary);
+        carUsedWhollyOfficial = addOption(car, "carUsedWhollyOfficial",
+                "Wholly official use, with required journey records and certificate", false);
+        carPerquisiteSummary = label("Calculated taxable perquisite: —", 14, ACCENT, true);
+        carPerquisiteSummary.setPadding(0, dp(8), 0, 0);
+        car.addView(carPerquisiteSummary);
+        TextView perquisiteClarification = label(
+                "This perquisite is added to taxable income only. It is not added to salary cash and is not deducted from your bank credit as a separate payment; only the resulting tax changes.",
+                10, MUTED, false);
+        perquisiteClarification.setPadding(0, dp(4), 0, 0);
+        perquisiteClarification.setLineSpacing(dp(2), 1f);
+        car.addView(perquisiteClarification);
 
-        addField(payroll, "professionalTaxAnnual", "Professional tax (₹ / year)", 2500.0, "Maharashtra estimate; edit to match your payslip.");
-        addField(payroll, "otherPostTaxDeductionsAnnual", "Other post-tax payroll deductions (₹ / year)", 0.0, "Loans, insurance, employee NPS, or any other deductions not already entered.");
-
+        LinearLayout taxTreatment = collapsibleCard(content, "TAX STATUS", false);
         residentIndividual = new CheckBox(this);
-        residentIndividual.setText("Resident individual (apply the new-regime rebate / marginal relief)");
+        residentIndividual.setText("Resident individual (apply rebate and marginal relief)");
         residentIndividual.setTextSize(13);
         residentIndividual.setTextColor(INK);
         residentIndividual.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         residentIndividual.setChecked(storedBoolean("residentIndividual", true));
-        content.addView(residentIndividual);
+        taxTreatment.addView(residentIndividual);
         residentIndividual.setOnCheckedChangeListener((button, checked) -> {
             saveBoolean("residentIndividual", checked);
             calculateAndRender();
         });
 
-        LinearLayout targetCard = card(content, "TARGET SALARY");
-        requiredBase = label("Required annual base: —", 17, INK, true);
-        targetCard.addView(requiredBase);
-        requiredCtc = label("Required fixed CTC: —", 15, ACCENT, true);
-        requiredCtc.setPadding(0, dp(6), 0, 0);
-        targetCard.addView(requiredCtc);
-        status = label("", 12, MUTED, false);
-        status.setPadding(0, dp(8), 0, 0);
-        targetCard.addView(status);
-        Button solve = new Button(this);
-        solve.setText("Calculate required base");
-        solve.setAllCaps(false);
-        solve.setTextColor(Color.WHITE);
-        solve.setBackground(rounded(ACCENT, 0, 12));
-        solve.setOnClickListener(v -> calculateTarget());
-        LinearLayout.LayoutParams solveLp = new LinearLayout.LayoutParams(-1, dp(48));
-        solveLp.topMargin = dp(12);
-        targetCard.addView(solve, solveLp);
+        resultRows = collapsibleCard(content, "DETAILED ANNUAL BREAKDOWN", false);
 
-        LinearLayout breakdown = card(content, "ANNUAL TAKE-HOME BREAKDOWN");
-        resultRows = breakdown;
-
-        LinearLayout notes = card(content, "ASSUMPTIONS & LIMITS");
+        LinearLayout notes = collapsibleCard(content, "ASSUMPTIONS & LIMITS", false);
         TextView caveat = label(
-                "Planning estimate for FY 2026–27. Uses the new-regime slabs, ₹75,000 standard deduction, 4% cess, resident-individual rebate / marginal relief, and surcharge marginal relief. Employer NPS is carved out of Base and not added again to CTC. Reimbursement is tax-exempt only when payroll confirms eligibility. The lease EMI reduces taxable salary and bank cash; only the separately calculated Rule 15 car-use perquisite is added to taxable income. The automatic estimate assumes an employer-hired EV with mixed use, employee-paid running/maintenance and no chauffeur. The options above adjust the statutory value. Wholly official use is nil only when the prescribed records are maintained. Check employer lease terms and payroll/Form 16.",
+                "Planning estimate for FY 2026–27 using the new-regime slabs, ₹75,000 standard deduction, 4% cess, resident-individual rebate / marginal relief and surcharge marginal relief. Employer NPS is carved out of base and not added again to CTC. Reimbursements are tax-exempt only when payroll confirms eligibility. The car lease EMI and car-use perquisite are modelled separately. Actual payroll treatment, PF ceilings, salary structure and employer policies can change the result; reconcile with your payslip and Form 16.",
                 11, MUTED, false);
         caveat.setLineSpacing(dp(3), 1f);
         notes.addView(caveat);
@@ -232,6 +255,60 @@ public final class SalaryCalculatorActivity extends Activity {
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         outer.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(outer);
+    }
+
+    private TextView outputValue(LinearLayout parent, String caption) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(5), 0, dp(7));
+        TextView title = label(caption, 11, MUTED, false);
+        row.addView(title);
+        TextView value = label("—", 17, INK, true);
+        value.setPadding(0, dp(2), 0, 0);
+        row.addView(value);
+        parent.addView(row);
+        View divider = new View(this);
+        divider.setBackgroundColor(LINE);
+        parent.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        return value;
+    }
+
+    private LinearLayout collapsibleCard(LinearLayout parent, String title, boolean expanded) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(13), dp(10), dp(13), dp(12));
+        panel.setBackground(rounded(Color.rgb(247, 249, 246), LINE, 14));
+        LinearLayout.LayoutParams panelLp = new LinearLayout.LayoutParams(-1, -2);
+        panelLp.topMargin = dp(9);
+        parent.addView(panel, panelLp);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(dp(38));
+        TextView heading = label(title, 10, ACCENT, true);
+        heading.setLetterSpacing(0.045f);
+        header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView indicator = label(expanded ? "−" : "+", 20, ACCENT, true);
+        indicator.setGravity(Gravity.CENTER);
+        indicator.setContentDescription(expanded ? "Collapse section" : "Expand section");
+        header.addView(indicator, new LinearLayout.LayoutParams(dp(32), dp(36)));
+        header.setClickable(true);
+        header.setFocusable(true);
+
+        LinearLayout section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        panel.addView(header);
+        panel.addView(section);
+
+        header.setOnClickListener(v -> {
+            boolean show = section.getVisibility() != View.VISIBLE;
+            section.setVisibility(show ? View.VISIBLE : View.GONE);
+            indicator.setText(show ? "−" : "+");
+            indicator.setContentDescription(show ? "Collapse section" : "Expand section");
+        });
+        return section;
     }
 
     private LinearLayout horizontal() {
@@ -395,7 +472,8 @@ public final class SalaryCalculatorActivity extends Activity {
         try {
             IndiaSalaryCalculator.Inputs in = readInputs();
             IndiaSalaryCalculator.Result result = IndiaSalaryCalculator.calculate(in);
-            monthlyTakeHome.setText(fmt(result.monthlyTakeHome));
+            String monthlyDisplay = fmt(result.monthlyTakeHome);
+            monthlyTakeHome.setText(monthlyDisplay);
             annualTax.setText(fmt(result.annualTax));
             fixedCtc.setText(fmt(result.fixedCtc));
             if (carPerquisiteSummary != null) {
@@ -405,9 +483,9 @@ public final class SalaryCalculatorActivity extends Activity {
             }
             if (resultRows != null) renderBreakdown(in, result);
             status.setText(result.monthlyTakeHome >= in.targetMonthlyTakeHome
-                    ? "Current base is " + fmt(result.monthlyTakeHome - in.targetMonthlyTakeHome)
+                    ? "Your current base is " + fmt(result.monthlyTakeHome - in.targetMonthlyTakeHome)
                     + " per month above the target."
-                    : "Current base is " + fmt(in.targetMonthlyTakeHome - result.monthlyTakeHome)
+                    : "Your current base is " + fmt(in.targetMonthlyTakeHome - result.monthlyTakeHome)
                     + " per month below the target.");
             calculateTarget();
         } catch (IllegalArgumentException error) {
@@ -434,32 +512,42 @@ public final class SalaryCalculatorActivity extends Activity {
 
     private void renderBreakdown(IndiaSalaryCalculator.Inputs in, IndiaSalaryCalculator.Result r) {
         if (resultRows == null) return;
-        resultRows.removeViews(1, Math.max(0, resultRows.getChildCount() - 1));
-        row("Annual fixed base (includes NPS)", r.annualBase);
+        resultRows.removeAllViews();
+        breakdownGroup("Salary allocation");
+        row("Annual fixed base", r.annualBase);
         row("Basic (" + number(in.basicSharePct) + "% of base)", r.basic);
-        row("Employer NPS — inside base", -r.employerNps);
-        row("Cash salary after NPS", r.annualBase - r.employerNps);
-        row("Employee PF", -r.employeePf);
-        row("Eligible bill-backed reimbursement (taxable-income relief)", -r.eligibleReimbursement);
+        row("Employer NPS allocated within base", -r.employerNps);
+        row("Cash salary after employer NPS", r.annualBase - r.employerNps);
+        row("Employee PF deducted from cash", -r.employeePf);
+        row("Tax-exempt reimbursement included in base", -r.eligibleReimbursement);
+
+        breakdownGroup("Taxable income and tax");
         row("Standard deduction", -r.standardDeduction);
-        row("Taxable-salary adjustment — lease EMI", -r.carLeaseAnnual);
-        row("Calculated car-use perquisite (Rule 15 Table II)", r.carPerquisiteAnnual);
+        row("Lease EMI taxable-salary adjustment", -r.carLeaseAnnual);
+        row("Car-use perquisite added to taxable income · tax only", r.carPerquisiteAnnual);
         row("Taxable income", r.taxableIncome);
         row("Income tax after rebate / marginal relief", r.taxBeforeSurcharge);
         row("Surcharge", r.surcharge);
-        row("Health & education cess (4%)", r.cess);
+        row("Health & education cess", r.cess);
+
+        breakdownGroup("What reduces bank credit");
         row("Professional tax", -r.professionalTax);
-        row("Bank-cash deduction — lease EMI", -r.carLeaseAnnual);
+        row("Car lease salary recovery", -r.carLeaseAnnual);
         row("Other post-tax deductions", -r.otherPostTaxDeductions);
         row("Annual bank take-home", r.annualTakeHome);
-        // Calculate and format the monthly amount once, then reuse the very same
-        // string in the headline and breakdown. The label explains the annual split.
-        String monthlyDisplay = fmt(r.monthlyTakeHome);
-        monthlyTakeHome.setText(monthlyDisplay);
-        rowFormatted("Monthly bank take-home (annual ÷ 12, rounded)", monthlyDisplay);
+        rowFormatted("Monthly bank take-home (annual ÷ 12)", monthlyDisplay);
+
+        breakdownGroup("Employer additions to CTC");
         row("Employer PF added to CTC", r.employerPf);
         row("Gratuity provision added to CTC", r.gratuity);
-        row("Fixed CTC (excludes bonus / ESOPs)", r.fixedCtc);
+        row("Fixed CTC · excludes bonus / ESOPs", r.fixedCtc);
+    }
+
+    private void breakdownGroup(String title) {
+        TextView heading = label(title.toUpperCase(Locale.US), 9, ACCENT, true);
+        heading.setLetterSpacing(0.06f);
+        heading.setPadding(0, dp(12), 0, dp(3));
+        resultRows.addView(heading);
     }
 
     private void row(String name, double amount) {
