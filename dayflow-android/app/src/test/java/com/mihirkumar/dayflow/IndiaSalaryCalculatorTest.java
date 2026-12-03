@@ -128,6 +128,19 @@ public class IndiaSalaryCalculatorTest {
         assertEquals(0.0, result.carLeaseAnnual, 0.01);
     }
 
+    @Test public void percentageIncreaseProjectsNewBaseWithoutChangingCurrentInputs() {
+        IndiaSalaryCalculator.Inputs current = new IndiaSalaryCalculator.Inputs();
+        current.annualBase = 4000000.0;
+
+        IndiaSalaryCalculator.Inputs projected =
+                IndiaSalaryCalculator.withBaseIncrease(current, 12.5);
+
+        assertEquals(4000000.0, current.annualBase, 0.01);
+        assertEquals(4500000.0, projected.annualBase, 0.01);
+        assertTrue(IndiaSalaryCalculator.calculate(projected).monthlyTakeHome
+                > IndiaSalaryCalculator.calculate(current).monthlyTakeHome);
+    }
+
     @Test public void surchargeMarginalReliefLimitsTaxAtTheThreshold() {
         double atThreshold = IndiaSalaryCalculator.taxAfterRebate(5000000.0, true);
         double justAbove = IndiaSalaryCalculator.taxAfterRebate(5010000.0, true);
