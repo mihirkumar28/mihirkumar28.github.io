@@ -113,6 +113,21 @@ public class IndiaSalaryCalculatorTest {
         assertTrue(result.fixedCtc >= solvedBase);
     }
 
+    @Test public void optionalPayrollDeductionsAcceptZero() {
+        IndiaSalaryCalculator.Inputs inputs = new IndiaSalaryCalculator.Inputs();
+        inputs.employeePfPctOfBasic = 0.0;
+        inputs.professionalTaxAnnual = 0.0;
+        inputs.otherPostTaxDeductionsAnnual = 0.0;
+        inputs.carLeaseMonthly = 0.0;
+
+        IndiaSalaryCalculator.Result result = IndiaSalaryCalculator.calculate(inputs);
+
+        assertEquals(0.0, result.employeePf, 0.01);
+        assertEquals(0.0, result.professionalTax, 0.01);
+        assertEquals(0.0, result.otherPostTaxDeductions, 0.01);
+        assertEquals(0.0, result.carLeaseAnnual, 0.01);
+    }
+
     @Test public void surchargeMarginalReliefLimitsTaxAtTheThreshold() {
         double atThreshold = IndiaSalaryCalculator.taxAfterRebate(5000000.0, true);
         double justAbove = IndiaSalaryCalculator.taxAfterRebate(5010000.0, true);
