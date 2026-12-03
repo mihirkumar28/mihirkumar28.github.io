@@ -400,9 +400,33 @@ public final class SalaryCalculatorActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         input.setBackground(rounded(Color.WHITE, LINE, 9));
         input.setText(number(stored(name, defaultValue)));
-        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(-1, dp(48));
-        inputLp.topMargin = dp(5);
-        row.addView(input, inputLp);
+        // Keep zero a one-tap, explicit choice for optional payroll assumptions.
+        // The two primary planning inputs (base and target) remain direct-entry only.
+        LinearLayout controlRow = horizontal();
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        controlRow.addView(input, inputLp);
+        if (!"annualBase".equals(name) && !"targetMonthlyTakeHome".equals(name)) {
+            Button setZero = new Button(this);
+            setZero.setText("Set 0");
+            setZero.setAllCaps(false);
+            setZero.setTextSize(11);
+            setZero.setTextColor(ACCENT);
+            setZero.setPadding(dp(7), 0, dp(7), 0);
+            setZero.setMinWidth(0);
+            setZero.setMinimumWidth(0);
+            setZero.setBackground(rounded(PANEL, LINE, 9));
+            setZero.setContentDescription("Set " + title + " to zero");
+            LinearLayout.LayoutParams zeroLp = new LinearLayout.LayoutParams(dp(76), dp(44));
+            zeroLp.leftMargin = dp(7);
+            controlRow.addView(setZero, zeroLp);
+            setZero.setOnClickListener(v -> {
+                input.setText("0");
+                input.setSelection(input.length());
+            });
+        }
+        LinearLayout.LayoutParams controlLp = new LinearLayout.LayoutParams(-1, dp(48));
+        controlLp.topMargin = dp(5);
+        row.addView(controlRow, controlLp);
         fields.put(name, input);
         TextWatcher watcher = new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
