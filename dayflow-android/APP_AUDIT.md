@@ -237,3 +237,12 @@ Source changes on `fix/today-tab-usability`:
 - [x] Add JVM tests for interval bounds, zero-length/reversed ranges, adjacency and overlap cases.
 - [ ] Run CI lint/unit tests and verify add/edit/recurrence/template flows on a physical Android device.
 - [ ] Extend schedule invariants to fixed-anchor reflow, unscheduled-capacity handling and older imported schedules.
+
+
+## Salary calculator UX redesign — 2026-12-03
+
+- [x] Keep monthly bank take-home visible while scrolling and reuse the identical formatted value in the annual breakdown.
+- [x] Put target-base and fixed-CTC results directly below current compensation and recalculate them automatically.
+- [x] Group advanced payroll, reimbursements, car treatment, tax status and annual breakdown into collapsible sections.
+- [x] Clarify cash deductions versus taxable-income adjustments; explicitly label the car-use perquisite as tax-only, not a cash payout or separate bank deduction.
+- [ ] Verify narrow-screen and enlarged-text layout, section interactions, input persistence and calculation consistency on device/emulator.
