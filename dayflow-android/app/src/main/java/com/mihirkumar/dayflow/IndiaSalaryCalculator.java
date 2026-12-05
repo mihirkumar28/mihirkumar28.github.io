@@ -33,6 +33,7 @@ final class IndiaSalaryCalculator {
         double eligibleReimbursementAnnual = 360000.0;
         double professionalTaxAnnual = 2500.0;
         double otherPostTaxDeductionsAnnual = 0.0;
+        double discretionaryInvestmentMonthly = 0.0;
         boolean residentIndividual = true;
     }
 
@@ -56,6 +57,7 @@ final class IndiaSalaryCalculator {
         double annualTax;
         double professionalTax;
         double otherPostTaxDeductions;
+        double discretionaryInvestmentAnnual;
         double annualTakeHome;
         double monthlyTakeHome;
         double fixedCtc;
@@ -98,12 +100,14 @@ final class IndiaSalaryCalculator {
 
         out.professionalTax = in.professionalTaxAnnual;
         out.otherPostTaxDeductions = in.otherPostTaxDeductionsAnnual;
+        out.discretionaryInvestmentAnnual = in.discretionaryInvestmentMonthly * 12.0;
 
         // Employer NPS is part of Base but is not paid as bank cash.
         // The reimbursable component is already included in Base and is not added twice.
         double cash = in.annualBase - out.employerNps - out.employeePf
                 - out.annualTax - out.professionalTax
-                - out.carLeaseAnnual - out.otherPostTaxDeductions;
+                - out.carLeaseAnnual - out.otherPostTaxDeductions
+                - out.discretionaryInvestmentAnnual;
         out.annualTakeHome = Math.max(0.0, cash);
         out.monthlyTakeHome = out.annualTakeHome / 12.0;
         out.fixedCtc = in.annualBase + out.employerPf + out.gratuity;
@@ -241,6 +245,7 @@ final class IndiaSalaryCalculator {
         c.eligibleReimbursementAnnual = in.eligibleReimbursementAnnual;
         c.professionalTaxAnnual = in.professionalTaxAnnual;
         c.otherPostTaxDeductionsAnnual = in.otherPostTaxDeductionsAnnual;
+        c.discretionaryInvestmentMonthly = in.discretionaryInvestmentMonthly;
         c.residentIndividual = in.residentIndividual;
         return c;
     }
@@ -258,6 +263,7 @@ final class IndiaSalaryCalculator {
         requireNonNegative(in.eligibleReimbursementAnnual, "Eligible reimbursement");
         requireNonNegative(in.professionalTaxAnnual, "Professional tax");
         requireNonNegative(in.otherPostTaxDeductionsAnnual, "Other deductions");
+        requireNonNegative(in.discretionaryInvestmentMonthly, "Monthly discretionary investment");
     }
 
     private static void requireNonNegative(double value, String label) {
