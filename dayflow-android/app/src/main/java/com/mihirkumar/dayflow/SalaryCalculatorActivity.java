@@ -1,6 +1,7 @@
 package com.mihirkumar.dayflow;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -21,13 +22,21 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.Locale;
+import java.util.Map;
 
 /** Standalone, locally saved salary and take-home planning screen. */
 public final class SalaryCalculatorActivity extends Activity {
     private static final String PREFS = "dayflow";
     private static final String PREFIX = "salaryCalc.";
+    private static final String PROFILES_STORAGE_KEY = PREFIX + "savedProfiles";
     private static final int INK = Color.rgb(24, 55, 46);
     private static final int MUTED = Color.rgb(104, 122, 112);
     private static final int ACCENT = Color.rgb(40, 107, 85);
@@ -161,6 +170,16 @@ public final class SalaryCalculatorActivity extends Activity {
         description.setLineSpacing(dp(2), 1f);
         content.addView(description);
 
+        LinearLayout profiles = card(content, "SAVED CALCULATIONS · CUSTOM DEFAULTS");
+        TextView profileHelp = label(
+                "Save a complete salary scenario under a name, then reload it whenever you want. Profiles stay on this device.",
+                11, MUTED, false);
+        profileHelp.setLineSpacing(dp(2), 1f);
+        profiles.addView(profileHelp);
+        addProfileAction(profiles, "Save current calculation", true, this::promptSaveProfile);
+        addProfileAction(profiles, "Load saved calculation", false, this::promptLoadProfile);
+        addProfileAction(profiles, "Delete saved calculation", false, this::promptDeleteProfile);
+
         LinearLayout current = card(content, "CURRENT BASE & INCREMENT");
         addField(current, "annualBase", "Current annual fixed base (₹ / year)", 4000000.0,
                 "Enter the base on which your increment will be applied. Employer NPS is already included.");
@@ -195,7 +214,12 @@ public final class SalaryCalculatorActivity extends Activity {
                 "Maharashtra estimate; replace with your actual annual deduction.");
         addField(adjustments, "otherPostTaxDeductionsAnnual",
                 "Other post-tax payroll deductions (₹ / year)", 0.0,
-                "Include loans, insurance or employee NPS only when not already represented elsewhere.");
+                "Include loans, insurance or other payroll deductions. Do not include discretionary investments entered below.");
+
+        LinearLayout investments = collapsibleCard(content, "VOLUNTARY POST-TAX INVESTMENTS", false);
+        addField(investments, "discretionaryInvestmentMonthly",
+                "Monthly discretionary investment / MIP contribution (₹ / month)", 0.0,
+                "Your voluntary post-tax contribution, such as Siemens MIP. Deducted from take-home after income tax; it does not reduce taxable income.");
 
         LinearLayout car = collapsibleCard(content, "CAR LEASE & TAXABLE PERQUISITE", false);
         addField(car, "carLeaseMonthly", "Monthly car lease salary recovery (₹ / month)", 20000.0,
@@ -234,8 +258,10 @@ public final class SalaryCalculatorActivity extends Activity {
         residentIndividual.setChecked(storedBoolean("residentIndividual", true));
         taxTreatment.addView(residentIndividual);
         residentIndividual.setOnCheckedChangeListener((button, checked) -> {
-            saveBoolean("residentIndividual", checked);
-            calculateAndRender();
+            if (!rendering) {
+                saveBoolean("residentIndividual", checked);
+                calculateAndRender();
+            }
         });
 
         resultRows = collapsibleCard(content, "DETAILED ANNUAL BREAKDOWN", false);
@@ -269,6 +295,189 @@ public final class SalaryCalculatorActivity extends Activity {
         });
         outer.requestApplyInsets();
         scroll.requestApplyInsets();
+    }
+
+    private void addProfileAction(LinearLayout panel, String title, boolean primary, Runnable action) {
+        Button button = new Button(this);
+        button.setText(title);
+        button.setAllCaps(false);
+        button.setTextSize(12);
+        button.setTextColor(primary ? Color.WHITE : ACCENT);
+        button.setMinHeight(dp(44));
+        button.setPadding(dp(10), 0, dp(10), 0);
+        button.setBackground(rounded(primary ? ACCENT : Color.WHITE, LINE, 9));
+        LinearLayout.LayoutParams buttonLp = new LinearLayout.LayoutParams(-1, dp(46));
+        buttonLp.topMargin = dp(7);
+        panel.addView(button, buttonLp);
+        button.setOnClickListener(v -> action.run());
+    }
+
+    private JSONObject readSavedProfiles() {
+        try {
+            return new JSONObject(preferences.getString(PROFILES_STORAGE_KEY, "{}"));
+        } catch (JSONException ignored) {
+            return new JSONObject();
+        }
+    }
+
+    private ArrayList<String> savedProfileNames(JSONObject profiles) {
+        ArrayList<String> names = new ArrayList<>();
+        Iterator<String> keys = profiles.keys();
+        while (keys.hasNext()) names.add(keys.next());
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    private JSONObject captureCurrentCalculation() throws JSONException {
+        JSONObject snapshot = new JSONObject();
+        // Capture every numeric input currently shown, including the percentage
+        // increase control which is part of the scenario but not the tax model.
+        for (Map.Entry<String, EditText> entry : fields.entrySet()) {
+            snapshot.put(entry.getKey(), parse(entry.getValue().getText().toString(),
+                    stored(entry.getKey(), 0.0)));
+        }
+        snapshot.put("carEngineAbove16L", carEngineAbove16L != null && carEngineAbove16L.isChecked());
+        snapshot.put("carOperatingCostsPaidByEmployer",
+                carOperatingCostsPaidByEmployer != null && carOperatingCostsPaidByEmployer.isChecked());
+        snapshot.put("carChauffeurProvided", carChauffeurProvided != null && carChauffeurProvided.isChecked());
+        snapshot.put("carUsedWhollyOfficial", carUsedWhollyOfficial != null && carUsedWhollyOfficial.isChecked());
+        snapshot.put("residentIndividual", residentIndividual != null && residentIndividual.isChecked());
+        return snapshot;
+    }
+
+    private void promptSaveProfile() {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setTextSize(16);
+        nameInput.setHint("e.g. Current job · 10% increment");
+        nameInput.setPadding(dp(10), dp(8), dp(10), dp(8));
+
+        new AlertDialog.Builder(this)
+                .setTitle("Save calculation")
+                .setMessage("Give this complete salary scenario a name.")
+                .setView(nameInput)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String name = nameInput.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        Toast.makeText(this, "Enter a profile name.", Toast.LENGTH_SHORT).show();
+                    } else if (name.length() > 48) {
+                        Toast.makeText(this, "Use a name of 48 characters or fewer.", Toast.LENGTH_SHORT).show();
+                    } else {
+                        JSONObject profiles = readSavedProfiles();
+                        if (profiles.has(name)) {
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Overwrite saved calculation?")
+                                    .setMessage("A profile named “" + name + "” already exists.")
+                                    .setNegativeButton("Keep existing", null)
+                                    .setPositiveButton("Overwrite", (confirm, choice) -> saveProfile(name))
+                                    .show();
+                        } else {
+                            saveProfile(name);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void saveProfile(String name) {
+        try {
+            JSONObject profiles = readSavedProfiles();
+            profiles.put(name, captureCurrentCalculation());
+            preferences.edit().putString(PROFILES_STORAGE_KEY, profiles.toString()).apply();
+            Toast.makeText(this, "Saved “" + name + "”.", Toast.LENGTH_SHORT).show();
+        } catch (JSONException error) {
+            Toast.makeText(this, "Could not save this calculation.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void promptLoadProfile() {
+        JSONObject profiles = readSavedProfiles();
+        ArrayList<String> names = savedProfileNames(profiles);
+        if (names.isEmpty()) {
+            Toast.makeText(this, "No saved calculations yet.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] choices = names.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("Load calculation")
+                .setItems(choices, (dialog, which) -> loadProfile(choices[which]))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void loadProfile(String name) {
+        JSONObject snapshot = readSavedProfiles().optJSONObject(name);
+        if (snapshot == null) {
+            Toast.makeText(this, "This saved calculation could not be read.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        rendering = true;
+        android.content.SharedPreferences.Editor editor = preferences.edit();
+        for (Map.Entry<String, EditText> entry : fields.entrySet()) {
+            String fieldName = entry.getKey();
+            double fallback = value(fieldName, 0.0);
+            double restored = snapshot.optDouble(fieldName, fallback);
+            if (!Double.isFinite(restored) || restored < 0.0) restored = fallback;
+            editor.putLong(key(fieldName), Double.doubleToLongBits(restored));
+            entry.getValue().setText(number(restored));
+        }
+
+        boolean engineAbove16L = snapshot.optBoolean("carEngineAbove16L",
+                storedBoolean("carEngineAbove16L", false));
+        boolean employerPaysRunningCosts = snapshot.optBoolean("carOperatingCostsPaidByEmployer",
+                storedBoolean("carOperatingCostsPaidByEmployer", false));
+        boolean chauffeur = snapshot.optBoolean("carChauffeurProvided",
+                storedBoolean("carChauffeurProvided", false));
+        boolean whollyOfficial = snapshot.optBoolean("carUsedWhollyOfficial",
+                storedBoolean("carUsedWhollyOfficial", false));
+        boolean resident = snapshot.optBoolean("residentIndividual",
+                storedBoolean("residentIndividual", true));
+
+        editor.putBoolean(key("carEngineAbove16L"), engineAbove16L);
+        editor.putBoolean(key("carOperatingCostsPaidByEmployer"), employerPaysRunningCosts);
+        editor.putBoolean(key("carChauffeurProvided"), chauffeur);
+        editor.putBoolean(key("carUsedWhollyOfficial"), whollyOfficial);
+        editor.putBoolean(key("residentIndividual"), resident);
+        editor.apply();
+
+        carEngineAbove16L.setChecked(engineAbove16L);
+        carOperatingCostsPaidByEmployer.setChecked(employerPaysRunningCosts);
+        carChauffeurProvided.setChecked(chauffeur);
+        carUsedWhollyOfficial.setChecked(whollyOfficial);
+        residentIndividual.setChecked(resident);
+        rendering = false;
+        calculateAndRender();
+        Toast.makeText(this, "Loaded “" + name + "”.", Toast.LENGTH_SHORT).show();
+    }
+
+    private void promptDeleteProfile() {
+        JSONObject profiles = readSavedProfiles();
+        ArrayList<String> names = savedProfileNames(profiles);
+        if (names.isEmpty()) {
+            Toast.makeText(this, "No saved calculations to delete.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] choices = names.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("Delete saved calculation")
+                .setItems(choices, (dialog, which) -> {
+                    String selected = choices[which];
+                    new AlertDialog.Builder(this)
+                            .setTitle("Delete “" + selected + "”?")
+                            .setMessage("This removes the saved profile. Your current calculator values will not change.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Delete", (confirm, choice) -> {
+                                JSONObject updated = readSavedProfiles();
+                                updated.remove(selected);
+                                preferences.edit().putString(PROFILES_STORAGE_KEY, updated.toString()).apply();
+                                Toast.makeText(this, "Deleted “" + selected + "”.", Toast.LENGTH_SHORT).show();
+                            })
+                            .show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private TextView outputValue(LinearLayout parent, String caption) {
@@ -343,8 +552,10 @@ public final class SalaryCalculatorActivity extends Activity {
         optionLp.topMargin = dp(3);
         panel.addView(option, optionLp);
         option.setOnCheckedChangeListener((button, checked) -> {
-            saveBoolean(name, checked);
-            calculateAndRender();
+            if (!rendering) {
+                saveBoolean(name, checked);
+                calculateAndRender();
+            }
         });
         return option;
     }
@@ -475,6 +686,7 @@ public final class SalaryCalculatorActivity extends Activity {
         in.eligibleReimbursementAnnual = value("eligibleReimbursementAnnual", 360000.0);
         in.professionalTaxAnnual = value("professionalTaxAnnual", 2500.0);
         in.otherPostTaxDeductionsAnnual = value("otherPostTaxDeductionsAnnual", 0.0);
+        in.discretionaryInvestmentMonthly = value("discretionaryInvestmentMonthly", 0.0);
         in.residentIndividual = residentIndividual != null && residentIndividual.isChecked();
         return in;
     }
@@ -559,7 +771,8 @@ public final class SalaryCalculatorActivity extends Activity {
         breakdownGroup("What reduces bank credit");
         row("Professional tax", -r.professionalTax);
         row("Car lease salary recovery", -r.carLeaseAnnual);
-        row("Other post-tax deductions", -r.otherPostTaxDeductions);
+        row("Other post-tax payroll deductions", -r.otherPostTaxDeductions);
+        row("Discretionary investment / MIP contribution", -r.discretionaryInvestmentAnnual);
         row("Annual bank take-home", r.annualTakeHome);
         rowFormatted("Monthly bank take-home (annual ÷ 12)", monthlyDisplay);
 

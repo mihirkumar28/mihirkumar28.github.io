@@ -113,6 +113,28 @@ public class IndiaSalaryCalculatorTest {
         assertTrue(result.fixedCtc >= solvedBase);
     }
 
+    @Test public void discretionaryInvestmentIsDeductedAfterTaxWithoutChangingTaxableIncome() {
+        IndiaSalaryCalculator.Inputs withoutInvestment = new IndiaSalaryCalculator.Inputs();
+        withoutInvestment.eligibleReimbursementAnnual = 0.0;
+        withoutInvestment.carLeaseMonthly = 0.0;
+        withoutInvestment.professionalTaxAnnual = 0.0;
+
+        IndiaSalaryCalculator.Inputs withInvestment = new IndiaSalaryCalculator.Inputs();
+        withInvestment.eligibleReimbursementAnnual = 0.0;
+        withInvestment.carLeaseMonthly = 0.0;
+        withInvestment.professionalTaxAnnual = 0.0;
+        withInvestment.discretionaryInvestmentMonthly = 15000.0;
+
+        IndiaSalaryCalculator.Result baseline = IndiaSalaryCalculator.calculate(withoutInvestment);
+        IndiaSalaryCalculator.Result invested = IndiaSalaryCalculator.calculate(withInvestment);
+
+        assertEquals(baseline.taxableIncome, invested.taxableIncome, 0.01);
+        assertEquals(baseline.annualTax, invested.annualTax, 0.01);
+        assertEquals(180000.0, invested.discretionaryInvestmentAnnual, 0.01);
+        assertEquals(180000.0, baseline.annualTakeHome - invested.annualTakeHome, 0.01);
+        assertEquals(15000.0, baseline.monthlyTakeHome - invested.monthlyTakeHome, 0.01);
+    }
+
     @Test public void optionalPayrollDeductionsAcceptZero() {
         IndiaSalaryCalculator.Inputs inputs = new IndiaSalaryCalculator.Inputs();
         inputs.employeePfPctOfBasic = 0.0;
