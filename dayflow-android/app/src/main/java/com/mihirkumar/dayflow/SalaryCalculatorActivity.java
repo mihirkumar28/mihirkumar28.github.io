@@ -195,7 +195,12 @@ public final class SalaryCalculatorActivity extends Activity {
                 "Maharashtra estimate; replace with your actual annual deduction.");
         addField(adjustments, "otherPostTaxDeductionsAnnual",
                 "Other post-tax payroll deductions (₹ / year)", 0.0,
-                "Include loans, insurance or employee NPS only when not already represented elsewhere.");
+                "Include loans, insurance or other payroll deductions. Do not include discretionary investments entered below.");
+
+        LinearLayout investments = collapsibleCard(content, "VOLUNTARY POST-TAX INVESTMENTS", false);
+        addField(investments, "discretionaryInvestmentMonthly",
+                "Monthly discretionary investment / MIP contribution (₹ / month)", 0.0,
+                "Your voluntary post-tax contribution, such as Siemens MIP. Deducted from take-home after income tax; it does not reduce taxable income.");
 
         LinearLayout car = collapsibleCard(content, "CAR LEASE & TAXABLE PERQUISITE", false);
         addField(car, "carLeaseMonthly", "Monthly car lease salary recovery (₹ / month)", 20000.0,
@@ -475,6 +480,7 @@ public final class SalaryCalculatorActivity extends Activity {
         in.eligibleReimbursementAnnual = value("eligibleReimbursementAnnual", 360000.0);
         in.professionalTaxAnnual = value("professionalTaxAnnual", 2500.0);
         in.otherPostTaxDeductionsAnnual = value("otherPostTaxDeductionsAnnual", 0.0);
+        in.discretionaryInvestmentMonthly = value("discretionaryInvestmentMonthly", 0.0);
         in.residentIndividual = residentIndividual != null && residentIndividual.isChecked();
         return in;
     }
@@ -559,7 +565,8 @@ public final class SalaryCalculatorActivity extends Activity {
         breakdownGroup("What reduces bank credit");
         row("Professional tax", -r.professionalTax);
         row("Car lease salary recovery", -r.carLeaseAnnual);
-        row("Other post-tax deductions", -r.otherPostTaxDeductions);
+        row("Other post-tax payroll deductions", -r.otherPostTaxDeductions);
+        row("Discretionary investment / MIP contribution", -r.discretionaryInvestmentAnnual);
         row("Annual bank take-home", r.annualTakeHome);
         rowFormatted("Monthly bank take-home (annual ÷ 12)", monthlyDisplay);
 
